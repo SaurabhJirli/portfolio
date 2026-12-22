@@ -2,9 +2,10 @@
 
 import { useEffect, type RefObject } from "react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
+import {
+  prefersReducedMotion,
+  scheduleTriggerRefresh,
+} from "@/lib/motion";
 
 type TextScrubOptions = {
   start?: string;
@@ -39,7 +40,7 @@ export default function useTextScrub(
     if (!words.length) return;
 
     const ctx = gsap.context(() => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (prefersReducedMotion()) {
         gsap.set(words, { opacity: 1 });
         return;
       }
@@ -62,6 +63,8 @@ export default function useTextScrub(
         ease: "none",
       });
     }, container);
+
+    scheduleTriggerRefresh();
 
     return () => ctx.revert();
   }, [containerRef, start, end, startOpacity]);

@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getCollection, filterVisible } from "@/lib/content";
-
-const site = "https://saurabhjirli.dev";
+import { SITE_URL } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await getCollection("posts");
@@ -30,19 +29,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticRoutes.map((route) => ({
-      url: `${site}${route}`,
+      url: `${SITE_URL}${route}`,
       lastModified: new Date(),
     })),
     ...posts.map((post) => ({
-      url: `${site}/blog/posts/${post.slug}`,
+      url: `${SITE_URL}/blog/posts/${post.slug}`,
       lastModified: post.data.pubDate ? new Date(String(post.data.pubDate)) : new Date(),
     })),
     ...projects.map((project) => ({
-      url: `${site}/projects/${project.slug}`,
+      url: `${SITE_URL}/projects/${project.slug}`,
       lastModified: project.data.pubDate ? new Date(String(project.data.pubDate)) : new Date(),
     })),
     ...store.map((product) => ({
-      url: `${site}/store/${product.slug}`,
+      url: `${SITE_URL}/store/${product.slug}`,
       lastModified: new Date(),
     })),
   ];

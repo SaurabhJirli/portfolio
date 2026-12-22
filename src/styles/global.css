@@ -3,11 +3,32 @@
 @plugin "@tailwindcss/typography";
 @plugin "tailwind-scrollbar-hide";
 @custom-variant dark (&:where(.dark, .dark *));
-@theme {
-  /* Typography */
-  --font-sans: "Geist", sans-serif;
-  --font-display: "Instrument Serif", serif;
-  --font-mono: "Geist Mono", monospace;
+/* `static` is deliberate. Without it Tailwind tree-shakes away any theme
+   variable that no scanned source file happens to reference yet, which silently
+   dropped --color-text-accent, --ease-standard, --duration-quick and
+   --duration-base. Those tokens are consumed by later redesign phases, and
+   /system/* has to be able to demonstrate them, so the whole block is emitted
+   unconditionally. Cost is a few extra custom properties in an ~87 kB
+   stylesheet. */
+@theme static {
+  /* Typography
+     These three stacks are bound to the `next/font` variables that
+     `app/layout.tsx` places on <html>. next/font self-hosts the font files and
+     generates metric-adjusted fallbacks, so the site makes no external font
+     request at runtime. The trailing generic families are a last-resort guard
+     in case a variable is ever missing. */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
+    monospace;
+  /* Motion vocabulary
+     One easing curve and two durations for the whole site, so hover and
+     transition states feel identical everywhere. Replaces the previous mix of
+     200/300/500/700ms and four different cubic-beziers.
+     `--ease-standard` generates the `ease-standard` utility. */
+  --ease-standard: cubic-bezier(0.42, 0, 0.58, 1);
+  --duration-quick: 150ms;
+  --duration-base: 300ms;
   /* Colors */
   --color-white: #f7f6f3;
   --color-accent-50: oklch(0.986 0.031 120.757);
@@ -38,12 +59,17 @@
   --color-surface-elevated: #fdfcfa;
   --color-surface-inset: #efeee9;
   /* Semantic border tokens — light mode */
-  --color-border-subtle: oklch(0.88 0.004 80);
+  --color-border-subtle: oklch(0.855 0.005 80);
   --color-border-strong: oklch(0.82 0.006 80);
   /* Semantic text tokens — light mode */
   --color-text-primary: oklch(0.21 0.006 285.885);
   --color-text-secondary: oklch(0.48 0.014 286);
-  --color-text-muted: oklch(0.58 0.012 286);
+  --color-text-muted: oklch(0.53 0.012 286);
+  /* Accent used AS TEXT. The raw accent-600/700 steps fail WCAG AA on the light
+     surfaces (2.79:1 on canvas), which is why hover states that used
+     `accent-600` read as less legible at rest than on hover. This darker
+     desaturated step clears 6.4:1 on every light surface. */
+  --color-text-accent: oklch(0.44 0.105 131);
   /* Keyframes */
   --animate-marquee: marquee 40s linear infinite;
   --animate-marqueeRight: marqueeRight 55s linear infinite;
@@ -91,23 +117,51 @@
   --shadow-card-hover: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
-/* Dark-mode semantic overrides */
+/* Dark-mode semantic overrides.
+   Every token re-declared here must stay in sync with the light-mode value in
+   the @theme block above — this pairing is the only dark-mode mechanism. */
 :is(.dark, .dark *) {
   --color-canvas: #111110;
   --color-surface: #1a1a19;
   --color-surface-elevated: #222221;
   --color-surface-inset: #0d0d0c;
-  --color-border-subtle: oklch(0.3 0.004 80);
+  --color-border-subtle: oklch(0.335 0.005 80);
   --color-border-strong: oklch(0.36 0.006 80);
   --color-text-primary: #f0efec;
   --color-text-secondary: oklch(0.62 0.01 286);
-  --color-text-muted: oklch(0.52 0.008 286);
+  --color-text-muted: oklch(0.66 0.01 286);
+  --color-text-accent: oklch(0.82 0.17 128);
   --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.12);
   --shadow-card-hover: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
-html {
-  scroll-behavior: smooth;
+/* Readable line lengths.
+   These are plain custom properties rather than @theme tokens: Tailwind v4
+   treats `--text-*` as the font-size namespace, so declaring `--text-measure`
+   in @theme would silently generate a `text-measure` utility with
+   `font-size: 62ch`. Keeping them here avoids that footgun. */
+:root {
+  --text-measure: 62ch;
+  --text-measure-lead: 54ch;
+}
+
+/* Native colour scheme — form controls, scrollbars, carets and browser chrome
+   follow the active theme. The `.dark` class is applied to <html> by the
+   blocking script in app/layout.tsx before first paint, so there is no flash of
+   the wrong scheme. */
+:root {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
+/* Smooth scrolling is opt-in. Users who ask for reduced motion must never
+   receive it. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* WIP status pulse — gentle breathing animation */
@@ -115,6 +169,23 @@ html {
   0%, 100% { opacity: 0.3; transform: scale(1); }
   50% { opacity: 0.7; transform: scale(1.6); }
 }
+
+/* ---------------------------------------------------------------------------
+   Blur shimmer
+   ---------------------------------------------------------------------------
+   There are deliberately NO keyframes for this.
+
+   The rotating identity line in `components/blur-shimmer-text.tsx` is animated by
+   `motion/react` and `AnimatePresence`, ported from
+   `.reference/ratneshc/src/components/blur-shimmer-text.tsx`, which does the same.
+   An earlier revision of this file hand-rolled `@keyframes role-shimmer-in/-out`
+   with a per-character `animation-delay` in `calc()`. Those rules are gone.
+
+   They were removed rather than left dormant because a second, inert copy of an
+   animation is worse than no copy: it compiles, it looks right in source, and it
+   never runs, and the next person to touch the shimmer has to work out which of
+   two definitions is live. The animation lives with the component that owns its
+   state. Do not re-add keyframes for it here. */
 
 ::selection {
   background-color: oklch(0.897 0.196 126.665 / 0.3);
@@ -139,15 +210,57 @@ html {
   opacity: 0.04;
 }
 
-/* Scroll reveal — hide data-reveal elements before GSAP fires */
-[data-reveal] {
-  opacity: 0;
+/* Scroll reveal
+   There is deliberately NO `[data-reveal] { opacity: 0 }` rule here.
+   Hiding reveal targets in CSS means that if JavaScript never runs, or a GSAP
+   chunk fails to load, or a runtime error fires before the effect executes, the
+   content is permanently invisible. Instead `useScrollReveal` applies the
+   hidden starting state itself via `gsap.set`, so the failure mode is
+   "content stays visible".
+   Do not reintroduce a global hidden-by-default rule for `[data-reveal]`. */
+
+/* Reduced-motion overrides
+   The reveal animation itself is disabled in JavaScript (see
+   `prefersReducedMotion` in lib/motion.ts), which force-sets the final state.
+   These rules cover the purely decorative CSS animations. */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .animate-marquee,
+  .animate-marqueeRight,
+  .animate-slowMarquee,
+  .animate-rightMarquee,
+  .animate-verticalMarquee {
+    animation-duration: 0s;
+  }
+
+  /* No rule is needed for the hero's identity line here. It is animated by
+     `motion/react` in `components/blur-shimmer-text.tsx`, and that component
+     reads this same media query: it never starts the interval, and it renders the
+     first phrase as a plain span with no per-character motion elements at all. So
+     reduced motion is handled in the component that owns the state, rather than
+     being suppressed a second time here. */
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    opacity: 1 !important;
-    transform: none !important;
+/* Increased contrast
+   A restrained adjustment: the same hues, pushed further from the background in
+   whichever direction the theme requires. No new colours are introduced, and
+   no component layout changes. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-text-secondary: oklch(0.38 0.014 286);
+    --color-text-muted: oklch(0.42 0.012 286);
+    --color-border-subtle: oklch(0.7 0.008 80);
+    --color-border-strong: oklch(0.58 0.008 80);
+  }
+  :is(.dark, .dark *) {
+    --color-text-secondary: oklch(0.78 0.01 286);
+    --color-text-muted: oklch(0.74 0.01 286);
+    --color-border-subtle: oklch(0.48 0.006 80);
+    --color-border-strong: oklch(0.6 0.006 80);
   }
 }
 
@@ -160,22 +273,10 @@ h1, h2, h3 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Respect reduced-motion preference */
+/* Smooth scrolling is already opt-in via the `no-preference` gate above; this
+   is the explicit belt-and-braces counterpart for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .scroll-reveal {
-    opacity: 1;
-    transform: none;
-  }
-
-  .animate-marquee,
-  .animate-marqueeRight,
-  .animate-slowMarquee,
-  .animate-rightMarquee,
-  .animate-verticalMarquee {
-    animation-duration: 0s;
   }
 }
