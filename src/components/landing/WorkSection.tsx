@@ -1,96 +1,89 @@
-import Text from "@/components/fundations/elements/Text";
 import Wrapper from "@/components/fundations/containers/Wrapper";
 import RevealWrapper from "@/components/global/RevealWrapper";
+import CompanyGroup from "@/components/work/CompanyGroup";
+import { getCollection, filterVisible, sortByDateDesc } from "@/lib/content";
+import { toWorkCompany, type WorkFrontmatter } from "@/lib/work";
 
-export default function WorkSection() {
+/**
+ * Homepage Work section — professional employment and experience.
+ *
+ * TERMINOLOGY: "Work" means employment. Engineering projects and case studies
+ * belong to `landing/ProjectsSection` and are never described as work.
+ *
+ * ---------------------------------------------------------------------------
+ * The canonical experience — no separate detail page
+ * ---------------------------------------------------------------------------
+ * This section IS the employment record. Company, location, role, dates, summary,
+ * day-to-day responsibilities, shipped work and technologies are all available
+ * here, so a visitor never has to leave the homepage to understand the role.
+ *
+ * There is deliberately no `/work/[...slug]` route. It was built in Phase 4 and
+ * removed once it became clear it only restated this section. Content living in
+ * Markdown does not imply a public detail route: `work/1.md` is the source of
+ * truth for THIS section, and the `/work` index reads the same frontmatter.
+ *
+ * The `/projects` index follows the same rule — an index earns its place only
+ * when it holds something the homepage does not show.
+ *
+ * ---------------------------------------------------------------------------
+ * Single source of truth
+ * ---------------------------------------------------------------------------
+ * This component holds NO employment facts. Role, company, location, dates and
+ * status are all read from `src/content/work/*.md` frontmatter via
+ * `toWorkCompany`, which tolerates every field being absent. The copy that used
+ * to be hardcoded here (company, role, location, "October 2024 — Present",
+ * "Current position") now lives in `work/1.md`. Nothing is duplicated between
+ * the component and the content.
+ *
+ * ---------------------------------------------------------------------------
+ * Section spacing
+ * ---------------------------------------------------------------------------
+ * Top padding is 32px on purpose. The space above this heading is the SUM of
+ * Projects' bottom padding and this section's top padding, so the two are
+ * reasoned about together: Projects ends at 80px (md) and Work adds 32px, for a
+ * ~112px break.
+ *
+ * Bottom padding is 64/80px, matching the rhythm every section after this one
+ * uses. It used to be 96/128px, which combined with the previous About section's
+ * full-viewport treatment and `py-24` to produce a ~240px dead zone. Every
+ * homepage boundary is now one 64+32 = ~96px (base) / 80+32 = ~112px (md)
+ * transition, so the page reads as one document rather than a stack of slides.
+ *
+ * The previous treatment — `min-h-[calc(100svh-80px)]` plus `bg-surface-inset` —
+ * is gone. It reserved a full viewport of height for one role and broke
+ * sibling consistency with Projects, which sits on the canvas.
+ */
+export default async function WorkSection() {
+  const entries = filterVisible(
+    sortByDateDesc(await getCollection<WorkFrontmatter>("work"))
+  );
+  const companies = entries.map(toWorkCompany);
+
   return (
-    <section
-      id="work"
-      className="scroll-mt-28 flex items-center min-h-[calc(100svh-80px)] py-24 lg:py-28 bg-surface-inset"
-    >
-      <Wrapper variant="standard">
-        <RevealWrapper stagger={0.1}>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
-            {/* Left — editorial context */}
-            <div className="flex flex-col justify-center">
-              <p
-                className="text-xs font-mono uppercase tracking-[0.2em] text-text-muted"
-                data-reveal
-              >
-                Work
-              </p>
+    <section id="work" className="scroll-mt-24">
+      <Wrapper variant="standard" className="pt-8 pb-16 md:pb-20">
+        <RevealWrapper stagger={0.08}>
+          {/* An <h2>, not a <p>: Projects uses a bare <p> eyebrow, which leaves a
+              heading level skipped between the hero <h1> and each project <h3>.
+              Work does not repeat that — it is h2 section, h3 company, h4 role,
+              h5 panel section. */}
+          <h2 className="font-mono text-xs font-normal uppercase tracking-[0.2em] text-text-muted">
+            Work
+          </h2>
 
-              <Text
-                tag="h2"
-                variant="displayLG"
-                className="mt-4 tracking-tight text-text-primary"
-                data-reveal
-              >
-                Where I&rsquo;m building right now
-              </Text>
-
-              <Text
-                tag="p"
-                variant="textBase"
-                className="mt-5 text-text-secondary leading-relaxed max-w-[48ch]"
-                data-reveal
-              >
-                I&rsquo;m currently working in a backend-leaning full-stack
-                role, contributing to product features, integrations, and
-                application flows that need to stay reliable in real use.
-              </Text>
+          {companies.length > 0 ? (
+            /* `divide-y` draws a hairline between employers and nothing at all
+               when there is only one, so a second company needs no code change. */
+            <div className="mt-10 divide-y divide-border-subtle">
+              {companies.map((company) => (
+                <CompanyGroup
+                  key={company.slug}
+                  company={company}
+                  className="py-8 first:pt-0 last:pb-0"
+                />
+              ))}
             </div>
-
-            {/* Right — role card */}
-            <div className="flex items-center" data-reveal>
-              <div className="w-full rounded-2xl border border-border-subtle bg-surface shadow-card p-8 sm:p-10">
-                <Text
-                  tag="h3"
-                  variant="textXL"
-                  className="font-medium tracking-tight text-text-primary"
-                >
-                  Software Development Engineer (SDE)
-                </Text>
-
-                <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-                  Touchcore Systems, Pune
-                </p>
-
-                <p className="mt-1.5 font-mono text-xs text-text-muted tracking-wide">
-                  October 2024 &mdash; Present
-                </p>
-
-                <div className="mt-6 pt-5 border-t border-border-subtle flex items-center gap-2">
-                  <span
-                    className="block size-1.5 rounded-full bg-emerald-500"
-                    aria-hidden="true"
-                  />
-                  <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-text-muted">
-                    Current position
-                  </span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-text-muted">
-                      Focus
-                    </span>
-                    <p className="mt-1.5 text-sm text-text-secondary leading-relaxed">
-                      Backend services, integrations, and product workflows
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-text-muted">
-                      Contribution
-                    </span>
-                    <p className="mt-1.5 text-sm text-text-secondary leading-relaxed">
-                      Building practical features across backend, cloud, and frontend surfaces.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          ) : null}
         </RevealWrapper>
       </Wrapper>
     </section>

@@ -21,16 +21,39 @@ content:
     filename: "{year}{month}{day}-{hour}{minute}{second}.md"
     view:
       primary: title
-      fields: [title, pubDate, subtitle]
+      fields: [title, company, role, pubDate]
       sort: [pubDate]
       default:
         sort: pubDate
         order: desc
     fields:
       - { name: pubDate,  label: Pub Date,  type: date }
+      # `title` is the company name and stays the CMS primary field; `company`
+      # below is the explicit structured alias the Work UI prefers.
       - { name: title,    label: Title,     type: string, required: true }
       - { name: subtitle, label: Subtitle,  type: string }
       - { name: live,     label: Live URL,  type: string }
+      # --- Employment (Phase 4) ---------------------------------------------
+      - { name: company,  label: Company,   type: string }
+      - { name: role,     label: Role,      type: string }
+      - { name: location, label: Location,  type: string }
+      # Unused today. Do not invent a value; leave blank rather than guessing.
+      - { name: employmentType, label: Employment Type, type: string }
+      - { name: start,    label: Start,     type: string }
+      - { name: end,      label: End,       type: string }
+      - { name: current,  label: Current,   type: boolean }
+      # --- Migrated from the markdown body ----------------------------------
+      - { name: summary,  label: Summary,   type: text }
+      - { name: dayToDay, label: Day to Day, type: string, list: true }
+      - { name: highlights, label: Shipped, type: string, list: true }
+      - name: stackGroups
+        label: Tech Groups
+        type: object
+        list: true
+        fields:
+          - { name: label, label: Group, type: string }
+          - { name: items, label: Items, type: string, list: true }
+      - { name: takeaway, label: Takeaway, type: text }
       - name: image
         label: Image
         type: object
@@ -100,6 +123,10 @@ content:
       - { name: title,    label: Title,    type: string, required: true }
       - { name: subtitle, label: Subtitle, type: string }
       - { name: live,     label: Live URL, type: string }
+      # Engineering domain shown on the homepage, e.g. Backend / IoT.
+      - { name: category, label: Domain,    type: string, list: true }
+      # Short selection for listings. The markdown body keeps the full stack.
+      - { name: stack,    label: Tech Stack, type: string, list: true }
       - name: logo
         label: Logo
         type: object

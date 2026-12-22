@@ -1,4 +1,5 @@
 import { getCollection, sortByDateDesc } from "@/lib/content";
+import { SITE_URL } from "@/lib/site";
 
 function escapeXml(value: string) {
   return value
@@ -10,7 +11,7 @@ function escapeXml(value: string) {
 }
 
 export async function GET() {
-  const site = "https://saurabhjirli.dev";
+  const site = SITE_URL;
   const posts = sortByDateDesc(await getCollection("posts"));
 
   const itemsXml = posts

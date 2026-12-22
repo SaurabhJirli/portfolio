@@ -1,56 +1,126 @@
 "use client";
 
-import { useEffect } from "react";
-import Button from "@/components/fundations/elements/Button";
-import Toggle from "@/components/fundations/icons/Toggle";
+export type ThemePreference = "light" | "dark" | "system";
 
-export type ThemeToggleProps = {
-  className?: string;
-  "aria-label"?: string;
+const NEXT_LABEL: Record<ThemePreference, ThemePreference> = {
+  light: "dark",
+  dark: "system",
+  system: "light",
 };
 
-export default function ThemeToggle({ className, ...rest }: ThemeToggleProps) {
-  useEffect(() => {
-    const toggle = document.getElementById("theme-toggle");
-    if (!toggle) return;
+const STATE_LABEL: Record<ThemePreference, string> = {
+  light: "light",
+  dark: "dark",
+  system: "system",
+};
 
-    function updateTheme(isDark: boolean) {
-      document.documentElement.classList.toggle("dark", isDark);
-      toggle!.setAttribute("aria-checked", isDark ? "true" : "false");
-      localStorage.setItem("theme", isDark ? "dark" : "light");
-    }
-
-    function initializeTheme() {
-      const savedTheme = localStorage.getItem("theme");
-      const systemPrefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)"
-      ).matches;
-      const isDark = savedTheme ? savedTheme === "dark" : systemPrefersDark;
-      updateTheme(isDark);
-    }
-
-    initializeTheme();
-
-    const handleClick = () => {
-      const isDark = toggle.getAttribute("aria-checked") === "true";
-      updateTheme(!isDark);
-    };
-
-    toggle.addEventListener("click", handleClick);
-    return () => toggle.removeEventListener("click", handleClick);
-  }, []);
+/**
+ * Three-state theme control: light → dark → system → light.
+ *
+ * Semantics: this is a plain action button, NOT a switch. `role="switch"` is a
+ * binary on/off pattern and would misrepresent a three-value cycler, so no role
+ * is set. The accessible name carries both the current state and the action
+ * that the press will take, which is the information a switch would otherwise
+ * have encoded structurally.
+ *
+ * Storage contract, chosen to match the pre-paint script in `app/layout.tsx`
+ * exactly, so the two can never disagree:
+ *
+ *   "light" | "dark" → written to localStorage, class applied explicitly
+ *   "system"         → key REMOVED, so the pre-paint script's `!t` branch
+ *                      defers to `prefers-color-scheme` and the OS becomes
+ *                      authoritative again
+ *
+ * The pre-paint script is not modified, and the class is also toggled here so
+ * the change is instant without a reload.
+ */
+export default function ThemeToggle({
+  preference,
+  onChange,
+  className = "",
+}: {
+  preference: ThemePreference;
+  onChange: (next: ThemePreference) => void;
+  className?: string;
+}) {
+  const next = NEXT_LABEL[preference];
+  const state = STATE_LABEL[preference];
 
   return (
-    <Button
-      iconOnly
-      size="sm"
-      variant="muted"
-      className={"fixed z-50 bottom-2 left-2 lg:bottom-4 lg:left-4 " + (className ?? "")}
-      role="switch"
-      aria-checked="false"
-      id="theme-toggle"
-      icon={<Toggle size="sm" />}
-      {...rest}
-    />
+    <>
+      <button
+        type="button"
+        id="theme-toggle"
+        aria-label={`Theme: ${state}. Switch to ${next} theme.`}
+        title={`Theme: ${state} — press D to cycle`}
+        onClick={() => onChange(next)}
+        className={`flex size-11 items-center justify-center rounded-md text-text-secondary transition-colors duration-(--duration-quick) ease-standard hover:bg-surface-inset hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-accent ${className}`}
+      >
+        <ThemeGlyph preference={preference} />
+      </button>
+
+      {/* Announces the change without moving focus. */}
+      <span aria-live="polite" className="sr-only">
+        {`Theme set to ${state}`}
+      </span>
+    </>
+  );
+}
+
+function ThemeGlyph({ preference }: { preference: ThemePreference }) {
+  if (preference === "light") return <SunIcon />;
+  if (preference === "dark") return <MoonIcon />;
+  return <SystemIcon />;
+}
+
+function SunIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className="size-4"
+    >
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+    </svg>
+  );
+}
+
+function SystemIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
   );
 }

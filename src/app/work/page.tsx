@@ -1,10 +1,11 @@
 import Text from "@/components/fundations/elements/Text";
 import Wrapper from "@/components/fundations/containers/Wrapper";
 import WorkCard from "@/components/work/WorkCard";
-import { getCollection } from "@/lib/content";
+import { getCollection, filterVisible } from "@/lib/content";
+import type { WorkFrontmatter } from "@/lib/work";
 
 export default async function WorkIndexPage() {
-  const allWork = await getCollection("work");
+  const allWork = filterVisible(await getCollection<WorkFrontmatter>("work"));
 
   return (
     <section>
